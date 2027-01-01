@@ -842,7 +842,7 @@
     .div-controls .group { display:flex; gap:6px; }
     .div-btn { min-height:48px; padding:10px 18px; font-size:1.05rem; font-weight:800; border:1px solid var(--border); border-radius:999px; background:#fff; color:var(--text-secondary); cursor:pointer; }
     .div-btn.active { background:#111827; color:#fff; border-color:#111827; }
-    .div-chart { width:100%; height:230px; display:block; }
+    .div-chart { width:100%; height:270px; display:block; }
     .div-legend { font-size:0.95rem; color:var(--text-secondary); margin-top:6px; }
     [hidden] { display:none !important; }
     @media (max-width: 560px) {
@@ -1317,7 +1317,7 @@
         canvas.width = W * dpr; canvas.height = H * dpr;
         const ctx = canvas.getContext('2d');
         ctx.scale(dpr, dpr);
-        const padL = 8, padR = 8, padT = 34, padB = 26;
+        const padL = 8, padR = 8, padT = 58, padB = 78;
         const min = Math.min(...view), max = Math.max(...view);
         const range = (max - min) || 1;
         const x = i => padL + (i - startIdx) / Math.max(1, close.length - 1 - startIdx) * (W - padL - padR);
@@ -1352,16 +1352,24 @@
           ctx.fillStyle = isLow ? '#dc2626' : '#16a34a'; ctx.fill();
           ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
           if (labeled.has(p) && p.rsi != null) {
-            const label = `${isLow ? '저점' : '고점'} RSI ${p.rsi.toFixed(1)}`;
-            ctx.font = 'bold 13px sans-serif';
-            const tw = ctx.measureText(label).width;
+            const when = labeled.get(p) === 'prev' ? '지난' : '이번';
+            const priceText = p.price.toLocaleString('ko-KR', { maximumFractionDigits: p.price < 10 ? 2 : 0 });
+            const line1 = `${when} ${isLow ? '저점' : '고점'} ${priceText}`;
+            const line2 = `RSI ${p.rsi.toFixed(1)}`;
+            ctx.font = 'bold 11px sans-serif';
+            const tw = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width);
             const lx = Math.max(padL, Math.min(xx - tw/2, W - padR - tw));
-            const stagger = labeled.get(p) === 'prev' ? 20 : 0;
-            const ly = isLow ? Math.min(yy + 24 + stagger, H - padB - 2) : Math.max(yy - 14 - stagger, 14);
-            ctx.fillStyle = 'rgba(255,255,255,0.9)';
-            ctx.fillRect(lx - 4, ly - 14, tw + 8, 19);
+            const row = labeled.get(p) === 'prev' ? 0 : 1;
+            const ly = isLow ? H - 58 + row * 26 : 16 + row * 26;
+            ctx.strokeStyle = isLow ? 'rgba(220,38,38,0.45)' : 'rgba(22,163,74,0.45)';
+            ctx.lineWidth = 1; ctx.setLineDash([3, 3]);
+            ctx.beginPath(); ctx.moveTo(xx, yy + (isLow ? 9 : -9));
+            ctx.lineTo(lx + tw/2, isLow ? ly - 12 : ly + 14); ctx.stroke();
+            ctx.setLineDash([]);
             ctx.fillStyle = isLow ? '#dc2626' : '#16a34a';
-            ctx.fillText(label, lx, ly);
+            ctx.fillText(line1, lx, ly);
+            ctx.font = '11px sans-serif';
+            ctx.fillText(line2, lx, ly + 13);
           }
         });
         return { lows: lows.slice(-2), highs: highs.slice(-2) };
