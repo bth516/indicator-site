@@ -1,0 +1,5 @@
+.venv/
+__pycache__/
+preview*.png
+index-dark.html
+gemini-frontend-prompt.md
