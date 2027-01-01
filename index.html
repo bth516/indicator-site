@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>지표해석 — 숫자 뒤의 의미를 읽는 시장 지표 해석</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
+  <script src="https://unpkg.com/lightweight-charts@4.2.1/dist/lightweight-charts.standalone.production.js"></script>
+  <style>
+    :root {
+      --bg-page: #f6f7f9;
+      --bg-surface: #ffffff;
+      --bg-surface-hover: #f1f5f9;
+      --bg-elevated: #eef4ff;
+      --border: #e2e8f0;
+      --border-active: #4f7cff;
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+
+      /* 한국 시장 관례: 상승 빨강 / 하락 파랑 */
+      --up: #f04452;
+      --up-bg: rgba(240, 68, 82, 0.14);
+      --down: #3182f6;
+      --down-bg: rgba(49, 130, 246, 0.14);
+      --flat: #94a3b8;
+      --flat-bg: rgba(148, 163, 184, 0.12);
+
+      /* 공포·탐욕 구간 색상 */
+      --fg-extreme-fear: #2563eb;
+      --fg-fear: #38bdf8;
+      --fg-neutral: #94a3b8;
+      --fg-greed: #f97316;
+      --fg-extreme-greed: #ef4444;
+
+      --radius-lg: 16px;
+      --radius-md: 12px;
+      --radius-sm: 8px;
+      --shadow: 0 2px 10px rgba(15, 23, 42, 0.06);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      line-height: 1.5;
+      -webkit-font-smoothing: antialiased;
+      min-height: 100vh;
+    }
+
+    .num {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    /* 상단 헤더 */
+    .site-header {
+      border-bottom: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 30;
+    }
+
+    .header-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      padding: 18px 0;
+      flex-wrap: wrap;
+    }
+
+    .brand {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .brand-title {
+      font-size: 1.5rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--down), var(--up));
+      display: inline-block;
+    }
+
+    .brand-tagline {
+      font-size: 0.9rem;
+      color: var(--text-secondary);
+      font-weight: 400;
+    }
+
+    .header-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #22c55e;
+    }
+
+    .status-dot.error {
+      background: var(--up);
+    }
+
+    /* 공통 섹션 */
+    main {
+      padding: 28px 0 56px;
+      display: flex;
+      flex-direction: column;
+      gap: 32px;
+    }
+
+    .section-head {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+
+    .section-title {
+      font-size: 1.12rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .section-sub {
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+
+    /* 오류 배너 */
+    .error-banner {
+      display: none;
+      background: rgba(240, 68, 82, 0.1);
+      border: 1px solid rgba(240, 68, 82, 0.4);
+      border-radius: var(--radius-md);
+      padding: 18px 20px;
+      color: #fecaca;
+      gap: 14px;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+    }
+
+    .error-banner.visible {
+      display: flex;
+    }
+
+    .error-banner strong {
+      display: block;
+      color: #fca5a5;
+      margin-bottom: 4px;
+      font-size: 0.96rem;
+    }
+
+    .error-banner p {
+      font-size: 0.85rem;
+      color: #e2e8f0;
+    }
+
+    .retry-btn {
+      background: var(--up);
+      color: #fff;
+      border: none;
+      border-radius: var(--radius-sm);
+      padding: 8px 14px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: opacity 0.15s ease;
+      font-family: inherit;
+    }
+
+    .retry-btn:hover {
+      opacity: 0.88;
+    }
+
+    /* 공포·탐욕 게이지 */
+    .gauge-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+
+    .gauge-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 18px 18px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      box-shadow: var(--shadow);
+    }
+
+    .gauge-card-head {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+
+    .gauge-market {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .sample-badge {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border);
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
+    .gauge-svg {
+      width: 100%;
+      max-width: 240px;
+      height: auto;
+      overflow: visible;
+    }
+
+    .gauge-readout {
+      margin-top: -8px;
+      text-align: center;
+    }
+
+    .gauge-score {
+      font-size: 1.75rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+      line-height: 1.1;
+    }
+
+    .gauge-label {
+      display: inline-block;
+      margin-top: 5px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 999px;
+    }
+
+    .gauge-legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      font-size: 0.76rem;
+      color: var(--text-secondary);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .legend-swatch {
+      width: 8px;
+      height: 8px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    /* 지표 카드 그리드 */
+    .indicator-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+    }
+
+    .indicator-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 15px 13px;
+      text-align: left;
+      cursor: pointer;
+      color: inherit;
+      font-family: inherit;
+      transition: transform 0.14s ease, border-color 0.14s ease, background-color 0.14s ease, box-shadow 0.14s ease;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .indicator-card:hover {
+      background: var(--bg-surface-hover);
+      border-color: #33415c;
+      transform: translateY(-2px);
+    }
+
+    .indicator-card.active {
+      background: var(--bg-elevated);
+      border-color: var(--border-active);
+      box-shadow: 0 0 0 1px rgba(79, 124, 255, 0.35), var(--shadow);
+    }
+
+    .card-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .card-name {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .indicator-card.active .card-name {
+      color: var(--text-primary);
+    }
+
+    .change-pill {
+      font-size: 0.76rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 6px;
+      white-space: nowrap;
+    }
+
+    .change-pill.up {
+      color: var(--up);
+      background: var(--up-bg);
+    }
+
+    .change-pill.down {
+      color: var(--down);
+      background: var(--down-bg);
+    }
+
+    .change-pill.flat {
+      color: var(--flat);
+      background: var(--flat-bg);
+    }
+
+    .card-value-row {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+
+    .card-value {
+      font-size: 1.28rem;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .card-unit {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .range-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+
+    .range-bar {
+      position: relative;
+      height: 5px;
+      border-radius: 999px;
+      background: linear-gradient(90deg, rgba(49, 130, 246, 0.35), rgba(148, 163, 184, 0.25), rgba(240, 68, 82, 0.35));
+    }
+
+    .range-marker {
+      position: absolute;
+      top: 50%;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #f8fafc;
+      border: 2px solid var(--border-active);
+      transform: translate(-50%, -50%);
+      box-shadow: 0 0 0 2px rgba(11, 15, 23, 0.8);
+    }
+
+    .range-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      gap: 4px;
+    }
+
+    /* 스켈레톤 로딩 */
+    .skeleton-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      height: 118px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .skeleton-card::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(90deg, transparent, rgba(148, 163, 184, 0.08), transparent);
+      animation: shimmer 1.4s infinite;
+    }
+
+    @keyframes shimmer {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(100%); }
+    }
+
+    /* 메인 차트 섹션 */
+    .chart-panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 20px;
+      box-shadow: var(--shadow);
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 16px;
+      flex-wrap: wrap;
+    }
+
+    .chart-title-group {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .chart-title-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chart-indicator-name {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+    }
+
+    .chart-symbol {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .chart-price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .chart-current-price {
+      font-size: 1.55rem;
+      font-weight: 800;
+      letter-spacing: -0.03em;
+    }
+
+    .chart-change-text {
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .chart-change-text.up { color: var(--up); }
+    .chart-change-text.down { color: var(--down); }
+    .chart-change-text.flat { color: var(--flat); }
+
+    .chart-date-text {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    .range-buttons {
+      display: inline-flex;
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .range-btn {
+      background: transparent;
+      border: none;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 0.82rem;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background-color 0.15s ease, color 0.15s ease;
+    }
+
+    .range-btn:hover {
+      color: var(--text-primary);
+    }
+
+    .range-btn.active {
+      background: var(--border-active);
+      color: #fff;
+    }
+
+    .chart-container {
+      width: 100%;
+      height: 360px;
+      position: relative;
+    }
+
+    .chart-empty {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      height: 100%;
+      color: var(--text-muted);
+      font-size: 0.9rem;
+    }
+
+    .chart-stats-bar {
+      margin-top: 16px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+    }
+
+    .stat-box {
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-label {
+      font-size: 0.82rem;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .stat-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+    }
+
+    .stat-tag.high {
+      background: var(--up-bg);
+      color: var(--up);
+    }
+
+    .stat-tag.low {
+      background: var(--down-bg);
+      color: var(--down);
+    }
+
+    .stat-values {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .stat-price {
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .stat-date {
+      font-size: 0.8rem;
+      color: var(--text-muted);
+    }
+
+    /* 서브트리 메뉴 */
+    .submenu-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 12px;
+    }
+
+    .submenu-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 15px 16px;
+      color: var(--text-primary);
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.15s ease;
+    }
+
+    .submenu-card:hover {
+      background: var(--bg-surface-hover);
+      border-color: #33415c;
+      transform: translateY(-1px);
+    }
+
+    .submenu-info {
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      min-width: 0;
+    }
+
+    .submenu-cat {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .submenu-name {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .soon-pill {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      background: var(--bg-page);
+      border: 1px solid var(--border);
+      padding: 3px 8px;
+      border-radius: 999px;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    /* 하단 푸터 */
+    .site-footer {
+      border-top: 1px solid var(--border);
+      background: #ffffff;
+      padding: 24px 0 32px;
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+
+    .footer-inner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .footer-notice {
+      color: var(--text-secondary);
+    }
+
+    /* 토스트 알림 */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 28px;
+      transform: translate(-50%, 16px);
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid #334155;
+      border-radius: 999px;
+      padding: 10px 20px;
+      font-size: 0.86rem;
+      font-weight: 500;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 50;
+      white-space: nowrap;
+      max-width: calc(100vw - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    /* 반응형 브레이크포인트 */
+    @media (max-width: 1180px) {
+      .indicator-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+      .submenu-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    @media (max-width: 820px) {
+      .gauge-grid {
+        grid-template-columns: 1fr;
+      }
+      .indicator-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .submenu-grid {
+        grid-template-columns: repeat(2, 1fr);
+      }
+      .chart-stats-bar {
+        grid-template-columns: 1fr;
+      }
+      .chart-container {
+        height: 300px;
+      }
+    }
+
+    @media (max-width: 480px) {
+      .container {
+        padding: 0 14px;
+      }
+      .brand-title {
+        font-size: 1.32rem;
+      }
+      .brand-tagline {
+        font-size: 0.82rem;
+      }
+      .indicator-grid {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 10px;
+      }
+      .indicator-card {
+        padding: 12px;
+      }
+      .card-value {
+        font-size: 1.1rem;
+      }
+      .submenu-grid {
+        grid-template-columns: 1fr;
+      }
+      .chart-panel {
+        padding: 16px 14px;
+      }
+      .range-btn {
+        padding: 6px 9px;
+        font-size: 0.78rem;
+      }
+    }
+
+    /* 밝은 테마 + 모바일 중심 + 큰 서브트리 버튼 */
+    body { font-size: 17px; }
+    .section-title { font-size: 1.35rem; }
+    .gauge-grid { grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .gauge-card { padding: 14px 8px 12px; }
+    .gauge-market { font-size: 0.95rem; }
+    .gauge-score { font-size: 1.9rem; }
+    .gauge-legend { display: none; }
+    .submenu-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .submenu-card { min-height: 96px; padding: 20px 18px; border-radius: 18px; align-items: flex-start; }
+    .submenu-name { font-size: 1.18rem; font-weight: 800; white-space: normal; line-height: 1.35; }
+    .submenu-cat { font-size: 0.85rem; }
+    .soon-pill { display: none; }
+    .indicator-grid { grid-template-columns: repeat(2, 1fr); }
+    .card-name { font-size: 1rem; } .card-value { font-size: 1.35rem; }
+    .range-btn { padding: 12px 14px; font-size: 1rem; }
+    .chart-container { height: 320px; }
+    .back-btn { display:inline-flex; align-items:center; gap:6px; background:#fff; border:1px solid var(--border);
+      border-radius:999px; padding:12px 20px; font-size:1.05rem; font-weight:700; cursor:pointer; font-family:inherit; color:var(--text-primary); }
+    .detail-title { font-size:1.7rem; font-weight:800; margin:18px 0 6px; }
+    .detail-desc { color:var(--text-secondary); font-size:1.05rem; margin-bottom:20px; line-height:1.6; }
+    .div-card { background:#fff; border:1px solid var(--border); border-radius:16px; padding:18px; margin-bottom:14px; }
+    .div-card h3 { font-size:1.25rem; font-weight:800; margin:0 0 12px; }
+    .div-table { width:100%; border-collapse:collapse; font-size:1rem; }
+    .div-table th, .div-table td { padding:8px 4px; text-align:right; border-bottom:1px solid var(--border); }
+    .div-table th:first-child, .div-table td:first-child { text-align:left; color:var(--text-secondary); font-weight:600; }
+    .div-comment { margin-top:12px; font-size:1.05rem; line-height:1.6; }
+    .div-signal { display:inline-block; font-weight:800; padding:4px 10px; border-radius:999px; margin:0 6px 6px 0; }
+    .div-signal.bullish, .div-signal.hidden_bullish { background:#fde8e8; color:#c81e1e; }
+    .div-signal.bearish, .div-signal.hidden_bearish { background:#e3ecfd; color:#1d4ed8; }
+    .div-none { color:var(--text-secondary); font-weight:700; }
+    .div-controls { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:16px; }
+    .div-controls .group { display:flex; gap:6px; }
+    .div-btn { min-height:48px; padding:10px 18px; font-size:1.05rem; font-weight:800; border:1px solid var(--border); border-radius:999px; background:#fff; color:var(--text-secondary); cursor:pointer; }
+    .div-btn.active { background:#111827; color:#fff; border-color:#111827; }
+    .div-chart { width:100%; height:230px; display:block; }
+    .div-legend { font-size:0.95rem; color:var(--text-secondary); margin-top:6px; }
+    [hidden] { display:none !important; }
+    @media (max-width: 560px) {
+      .gauge-grid { grid-template-columns: repeat(3, 1fr); }
+      .gauge-market { font-size: 0.8rem; } .gauge-score { font-size: 1.5rem; }
+      .sample-badge { display:none; }
+      .submenu-card { min-height: 104px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- 상단 헤더 -->
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <h1 class="brand-title">
+          <span class="brand-dot" aria-hidden="true"></span>
+          지표해석
+        </h1>
+        <p class="brand-tagline">숫자 뒤의 의미를 읽는 시장 지표 해석</p>
+      </div>
+      <div class="header-meta" id="headerStatus">
+        <span class="status-dot" id="statusDot"></span>
+        <span id="headerDateText" class="num">데이터 불러오는 중...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- 오류 메시지 영역 -->
+    <div class="error-banner" id="errorBanner" role="alert">
+      <div>
+        <strong>데이터를 불러오지 못했습니다.</strong>
+        <p id="errorDetail">data/latest.json 및 data/history.json 경로와 로컬 서버 실행 여부를 확인해 주세요.</p>
+      </div>
+      <button type="button" class="retry-btn" id="retryBtn">다시 시도</button>
+    </div>
+
+    <!-- 1. 공포·탐욕지수 게이지 영역 -->
+    <section id="homeGauge" aria-labelledby="gaugeHeading">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="gaugeHeading">공포·탐욕지수</h2>
+          <p class="section-sub">시장 심리 온도를 한눈에 확인합니다</p>
+        </div>
+        <div class="gauge-legend" aria-label="구간 색상 범례">
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--fg-extreme-fear)"></span>0~25 극단적 공포</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--fg-fear)"></span>25~45 공포</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--fg-neutral)"></span>45~55 중립</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--fg-greed)"></span>55~75 탐욕</span>
+          <span class="legend-item"><span class="legend-swatch" style="background: var(--fg-extreme-greed)"></span>75~100 극단적 탐욕</span>
+        </div>
+      </div>
+      <div class="gauge-grid" id="gaugeGrid"></div>
+    </section>
+
+    <section id="detailHead" hidden>
+      <button type="button" class="back-btn" id="backBtn">← 뒤로</button>
+      <h2 class="detail-title" id="detailTitle"></h2>
+      <p class="detail-desc" id="detailDesc"></p>
+    </section>
+
+    <section id="detailDivergence" hidden>
+      <div id="divergenceList"></div>
+    </section>
+
+    <!-- 2. 주요 시장 지표 카드 그리드 -->
+    <section id="detailIndicators" hidden aria-labelledby="indicatorsHeading">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="indicatorsHeading">주요 시장 지표</h2>
+          <p class="section-sub">카드를 클릭하면 아래 차트에서 상세 시계열을 확인할 수 있습니다</p>
+        </div>
+      </div>
+      <div class="indicator-grid" id="indicatorGrid">
+        <!-- 초기 로딩 스켈레톤 -->
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+        <div class="skeleton-card"></div>
+      </div>
+    </section>
+
+    <!-- 3. 메인 시계열 차트 -->
+    <section id="detailChart" hidden aria-labelledby="chartHeading">
+      <div class="chart-panel">
+        <div class="chart-header">
+          <div class="chart-title-group">
+            <div class="chart-title-row">
+              <h2 class="chart-indicator-name" id="chartHeading">지표 차트</h2>
+              <span class="chart-symbol" id="chartSymbol"></span>
+            </div>
+            <div class="chart-price-row">
+              <span class="chart-current-price num" id="chartPrice">-</span>
+              <span class="chart-change-text num" id="chartChange"></span>
+              <span class="chart-date-text num" id="chartDate"></span>
+            </div>
+          </div>
+
+          <div class="range-buttons" role="group" aria-label="차트 기간 선택" id="rangeButtons">
+            <button type="button" class="range-btn" data-range="1M">1개월</button>
+            <button type="button" class="range-btn" data-range="3M">3개월</button>
+            <button type="button" class="range-btn" data-range="6M">6개월</button>
+            <button type="button" class="range-btn active" data-range="1Y">1년</button>
+            <button type="button" class="range-btn" data-range="5Y">5년</button>
+          </div>
+        </div>
+
+        <div class="chart-container" id="chartContainer">
+          <div class="chart-empty">차트 데이터를 불러오는 중입니다...</div>
+        </div>
+
+        <div class="chart-stats-bar">
+          <div class="stat-box">
+            <span class="stat-label">
+              <span class="stat-tag high">52주 고점</span>
+              최근 1년 최고치
+            </span>
+            <div class="stat-values num">
+              <span class="stat-price" id="statHighValue">-</span>
+              <span class="stat-date" id="statHighDate">-</span>
+            </div>
+          </div>
+          <div class="stat-box">
+            <span class="stat-label">
+              <span class="stat-tag low">52주 저점</span>
+              최근 1년 최저치
+            </span>
+            <div class="stat-values num">
+              <span class="stat-price" id="statLowValue">-</span>
+              <span class="stat-date" id="statLowDate">-</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4. 서브트리 메뉴 -->
+    <section id="homeMenu" aria-labelledby="submenuHeading">
+      <div class="section-head">
+        <div>
+          <h2 class="section-title" id="submenuHeading">심층 지표 분석</h2>
+          <p class="section-sub">보고 싶은 지표를 눌러보세요</p>
+        </div>
+      </div>
+      <div class="submenu-grid" id="submenuGrid"></div>
+    </section>
+  </main>
+
+  <!-- 하단 푸터 -->
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p class="footer-notice">본 사이트의 지표는 참고 자료이며 투자 권유가 아닙니다. 데이터 출처: Yahoo Finance</p>
+      <p class="num">데이터 기준일: <span id="footerDate">-</span></p>
+    </div>
+  </footer>
+
+  <!-- 토스트 알림 -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      // 1. 지표 메타데이터 정의
+      const INDICATOR_ORDER = [
+        'kospi', 'kosdaq', 'sp500', 'nasdaq', 'vix',
+        'usdkrw', 'btc', 'gold', 'wti', 'us10y'
+      ];
+
+      const INDICATOR_META = {
+        kospi:  { name: '코스피',         unit: '',    decimals: 2 },
+        kosdaq: { name: '코스닥',         unit: '',    decimals: 2 },
+        sp500:  { name: 'S&P 500',        unit: '',    decimals: 2 },
+        nasdaq: { name: '나스닥',         unit: '',    decimals: 2 },
+        vix:    { name: 'VIX(변동성)',    unit: '',    decimals: 2 },
+        usdkrw: { name: '원/달러 환율',   unit: '원',  decimals: 2 },
+        btc:    { name: '비트코인',       unit: '$',   decimals: 0, prefix: true },
+        gold:   { name: '금',             unit: '$',   decimals: 2, prefix: true },
+        wti:    { name: 'WTI 유가',       unit: '$',   decimals: 2, prefix: true },
+        us10y:  { name: '미국 10년물 금리', unit: '%', decimals: 2 }
+      };
+
+      // 공포·탐욕지수 예시 값 (실제 데이터 연동 시 이 배열 값만 교체하면 자동 반영)
+      const FEAR_GREED_DATA = [
+        { id: 'kr',     title: '국장', value: 42 },
+        { id: 'us',     title: '미장', value: 58 },
+        { id: 'crypto', title: '코인', value: 35 }
+      ];
+
+      // 서브트리 12개 항목
+      const SUBMENU_ITEMS = [
+        { name: '국장 공포·탐욕지수',        category: '시장 심리' },
+        { name: '미장·코인 공포·탐욕지수',   category: '시장 심리' },
+        { name: '코스피 PBR 밴드',           category: '밸류에이션' },
+        { name: 'PER·버핏지수',              category: '밸류에이션' },
+        { name: '외국인·기관 수급',          category: '수급 분석' },
+        { name: '신용잔고·예탁금',           category: '수급 분석' },
+        { name: '다이버전스',                category: '기술적 분석' },
+        { name: '상대모멘텀',                category: '모멘텀' },
+        { name: '절대·듀얼모멘텀',           category: '모멘텀' },
+        { name: '변동성(VKOSPI·VIX)',        category: '리스크' },
+        { name: '지표 사전',                 category: '가이드' },
+        { name: '경제와 지표',               category: '가이드' }
+      ];
+
+      // 애플리케이션 상태
+      const state = {
+        latest: null,
+        history: null,
+        selectedKey: 'kospi',
+        selectedRange: '1Y',
+        chart: null,
+        series: null,
+        currentSeriesData: []
+      };
+
+      // DOM 참조
+      const els = {
+        errorBanner: document.getElementById('errorBanner'),
+        errorDetail: document.getElementById('errorDetail'),
+        retryBtn: document.getElementById('retryBtn'),
+        statusDot: document.getElementById('statusDot'),
+        headerDateText: document.getElementById('headerDateText'),
+        footerDate: document.getElementById('footerDate'),
+        gaugeGrid: document.getElementById('gaugeGrid'),
+        indicatorGrid: document.getElementById('indicatorGrid'),
+        chartHeading: document.getElementById('chartHeading'),
+        chartSymbol: document.getElementById('chartSymbol'),
+        chartPrice: document.getElementById('chartPrice'),
+        chartChange: document.getElementById('chartChange'),
+        chartDate: document.getElementById('chartDate'),
+        chartContainer: document.getElementById('chartContainer'),
+        rangeButtons: document.getElementById('rangeButtons'),
+        statHighValue: document.getElementById('statHighValue'),
+        statHighDate: document.getElementById('statHighDate'),
+        statLowValue: document.getElementById('statLowValue'),
+        statLowDate: document.getElementById('statLowDate'),
+        submenuGrid: document.getElementById('submenuGrid'),
+        toast: document.getElementById('toast')
+      };
+
+      // 숫자 포맷 유틸리티
+      function formatNumber(key, value) {
+        if (value === null || value === undefined || Number.isNaN(Number(value))) return '-';
+        const meta = INDICATOR_META[key] || { decimals: 2 };
+        const decimals = meta.decimals;
+        return Number(value).toLocaleString('ko-KR', {
+          minimumFractionDigits: decimals,
+          maximumFractionDigits: decimals
+        });
+      }
+
+      function formatValueWithUnit(key, value) {
+        const formatted = formatNumber(key, value);
+        if (formatted === '-') return '-';
+        const meta = INDICATOR_META[key] || {};
+        if (!meta.unit) return formatted;
+        return meta.prefix ? `${meta.unit}${formatted}` : `${formatted}${meta.unit}`;
+      }
+
+      function formatChangePct(pct) {
+        if (pct === null || pct === undefined || Number.isNaN(Number(pct))) {
+          return { text: '0.00%', cls: 'flat' };
+        }
+        const n = Number(pct);
+        const absStr = Math.abs(n).toLocaleString('ko-KR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        if (n > 0) return { text: `+${absStr}%`, cls: 'up' };
+        if (n < 0) return { text: `-${absStr}%`, cls: 'down' };
+        return { text: `0.00%`, cls: 'flat' };
+      }
+
+      // 공포·탐욕 상태 판별
+      function getFearGreedStatus(rawValue) {
+        const value = Math.max(0, Math.min(100, Number(rawValue) || 0));
+        if (value < 25)  return { label: '극단적 공포', color: '#2563eb', bg: 'rgba(37, 99, 235, 0.16)' };
+        if (value < 45)  return { label: '공포',        color: '#38bdf8', bg: 'rgba(56, 189, 248, 0.16)' };
+        if (value <= 55) return { label: '중립',        color: '#475569', bg: 'rgba(148, 163, 184, 0.16)' };
+        if (value < 75)  return { label: '탐욕',        color: '#f97316', bg: 'rgba(249, 115, 22, 0.16)' };
+        return                  { label: '극단적 탐욕', color: '#ef4444', bg: 'rgba(239, 68, 68, 0.16)' };
+      }
+
+      // 반원형 SVG 게이지 컴포넌트 생성 함수
+      function createFearGreedGaugeCard({ title, value, isSample = false }) {
+        const clamped = Math.max(0, Math.min(100, Number(value) || 0));
+        const status = getFearGreedStatus(clamped);
+
+        const cx = 120;
+        const cy = 112;
+        const r = 86;
+
+        const polarToXY = (val, radius) => {
+          const rad = Math.PI * (1 - val / 100);
+          return {
+            x: cx + radius * Math.cos(rad),
+            y: cy - radius * Math.sin(rad)
+          };
+        };
+
+        const arcPath = (v1, v2) => {
+          const p1 = polarToXY(v1, r);
+          const p2 = polarToXY(v2, r);
+          const largeArc = (v2 - v1) > 50 ? 1 : 0;
+          return `M ${p1.x.toFixed(2)} ${p1.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${p2.x.toFixed(2)} ${p2.y.toFixed(2)}`;
+        };
+
+        const segments = [
+          { from: 0,  to: 25,  color: '#2563eb' },
+          { from: 25, to: 45,  color: '#38bdf8' },
+          { from: 45, to: 55,  color: '#475569' },
+          { from: 55, to: 75,  color: '#f97316' },
+          { from: 75, to: 100, color: '#ef4444' }
+        ];
+
+        const needleTip = polarToXY(clamped, r - 14);
+        const needleTail = polarToXY(clamped, -10);
+
+        const card = document.createElement('article');
+        card.className = 'gauge-card';
+        card.innerHTML = `
+          <div class="gauge-card-head">
+            <h3 class="gauge-market">${title}</h3>
+            ${isSample ? '<span class="sample-badge">예시 값</span>' : ''}
+          </div>
+          <svg class="gauge-svg" viewBox="0 0 240 132" role="img" aria-label="${title} ${clamped}점 (${status.label})">
+            <path d="${arcPath(0, 100)}" fill="none" stroke="#e2e8f0" stroke-width="18" stroke-linecap="butt" />
+            ${segments.map(seg => `
+              <path
+                d="${arcPath(seg.from, seg.to)}"
+                fill="none"
+                stroke="${seg.color}"
+                stroke-width="16"
+                stroke-linecap="butt"
+                opacity="0.92"
+              />
+            `).join('')}
+            <!-- 구간 구분선 -->
+            ${[25, 45, 55, 75].map(tick => {
+              const pIn = polarToXY(tick, r - 9);
+              const pOut = polarToXY(tick, r + 9);
+              return `<line x1="${pIn.x.toFixed(2)}" y1="${pIn.y.toFixed(2)}" x2="${pOut.x.toFixed(2)}" y2="${pOut.y.toFixed(2)}" stroke="#ffffff" stroke-width="2.5" />`;
+            }).join('')}
+            <!-- 눈금 숫자 -->
+            <text x="20" y="126" fill="#64748b" font-size="10" text-anchor="middle">0</text>
+            <text x="120" y="14" fill="#64748b" font-size="10" text-anchor="middle">50</text>
+            <text x="220" y="126" fill="#64748b" font-size="10" text-anchor="middle">100</text>
+            <!-- 바늘 -->
+            <line
+              x1="${needleTail.x.toFixed(2)}"
+              y1="${needleTail.y.toFixed(2)}"
+              x2="${needleTip.x.toFixed(2)}"
+              y2="${needleTip.y.toFixed(2)}"
+              stroke="#0f172a"
+              stroke-width="3"
+              stroke-linecap="round"
+            />
+            <circle cx="${cx}" cy="${cy}" r="6.5" fill="#0f172a" stroke="#ffffff" stroke-width="2.5" />
+          </svg>
+          <div class="gauge-readout">
+            <div class="gauge-score num" style="color: ${status.color}">${clamped}</div>
+            <span class="gauge-label" style="color: ${status.color}; background: ${status.bg}">${status.label}</span>
+          </div>
+        `;
+        return card;
+      }
+
+      function renderFearGreedGauges(items) {
+        els.gaugeGrid.innerHTML = '';
+        items.forEach(item => {
+          els.gaugeGrid.appendChild(createFearGreedGaugeCard(item));
+        });
+      }
+
+      // 토스트 알림
+      let toastTimer = null;
+      function showToast(message) {
+        els.toast.textContent = message;
+        els.toast.classList.add('show');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          els.toast.classList.remove('show');
+        }, 2200);
+      }
+
+
+      const DETAIL_INFO = {
+        '국장 공포·탐욕지수': ['kospi', '코스피 흐름으로 보는 국내 시장 심리입니다. 게이지 실제 계산값은 곧 연결됩니다.'],
+        '미장·코인 공포·탐욕지수': ['sp500', '미국 증시와 코인 시장의 심리 온도입니다.'],
+        '코스피 PBR 밴드': ['kospi', '코스피가 역사적으로 싼 구간인지 비싼 구간인지 봅니다. PBR 데이터는 곧 추가됩니다.'],
+        'PER·버핏지수': ['kospi', '이익과 경제 규모 대비 시장 밸류에이션을 봅니다.'],
+        '외국인·기관 수급': ['usdkrw', '외국인·기관 자금 흐름과 환율을 함께 봅니다. 수급 데이터는 곧 추가됩니다.'],
+        '신용잔고·예탁금': ['kosdaq', '개인 투자자의 레버리지와 대기 자금을 봅니다.'],
+        '다이버전스': ['kospi', '가격과 RSI가 반대로 움직이는 신호를 찾습니다.'],
+        '상대모멘텀': ['sp500', '자산군 중 상대적으로 강한 흐름을 순위 매깁니다.'],
+        '절대·듀얼모멘텀': ['gold', '추세가 살아 있는지, 방어 자산으로 옮길 때인지 봅니다.'],
+        '변동성(VKOSPI·VIX)': ['vix', '시장 공포의 크기, 변동성 지수를 봅니다.'],
+        '지표 사전': ['kospi', '지표마다 뜻과 읽는 법을 쉽게 설명합니다.'],
+        '경제와 지표': ['us10y', '금리·환율·물가가 지표에 어떻게 연결되는지 설명합니다.']
+      };
+      const DIV_KEYS = ['kospi','kosdaq','sp500','nasdaq','btc','gold'];
+      function divSeries(key, weekly) {
+        const h = state.history[key];
+        let dates = h.dates, close = h.close, high = h.high || h.close, low = h.low || h.close;
+        if (weekly) {
+          const map = new Map();
+          dates.forEach((d, i) => {
+            const dt = new Date(d + 'T00:00:00');
+            const day = (dt.getDay() + 6) % 7;
+            dt.setDate(dt.getDate() - day);
+            const wk = dt.toISOString().slice(0,10);
+            const cur = map.get(wk);
+            if (!cur) map.set(wk, { date: d, close: close[i], high: high[i], low: low[i] });
+            else { cur.date = d; cur.close = close[i]; cur.high = Math.max(cur.high, high[i]); cur.low = Math.min(cur.low, low[i]); }
+          });
+          const arr = [...map.values()];
+          dates = arr.map(x => x.date); close = arr.map(x => x.close);
+          high = arr.map(x => x.high); low = arr.map(x => x.low);
+        }
+        return { dates, close, high, low };
+      }
+      function rsiSeries(close, period = 14) {
+        const out = new Array(close.length).fill(null);
+        let gain = 0, loss = 0;
+        for (let i = 1; i < close.length; i++) {
+          const diff = close[i] - close[i-1];
+          const g = Math.max(diff, 0), l = Math.max(-diff, 0);
+          if (i === 1) { gain = g; loss = l; }
+          else { gain = gain + (g - gain) / period; loss = loss + (l - loss) / period; }
+          out[i] = loss === 0 ? 100 : 100 - 100 / (1 + gain / loss);
+        }
+        return out;
+      }
+      function zigzagJS(close, thresholdPct) {
+        const pivots = [];
+        let trend = 0, extreme = 0;
+        for (let i = 1; i < close.length; i++) {
+          if (trend >= 0 && close[i] > close[extreme]) { extreme = i; trend = 1; }
+          else if (trend <= 0 && close[i] < close[extreme]) { extreme = i; trend = -1; }
+          else if (trend === 1 && close[i] <= close[extreme] * (1 - thresholdPct/100)) {
+            pivots.push({ type:'high', idx: extreme }); trend = -1; extreme = i;
+          } else if (trend === -1 && close[i] >= close[extreme] * (1 + thresholdPct/100)) {
+            pivots.push({ type:'low', idx: extreme }); trend = 1; extreme = i;
+          }
+        }
+        pivots.push({ type: trend >= 0 ? 'high' : 'low', idx: extreme, provisional: true });
+        return pivots;
+      }
+      function drawDivChart(canvas, key) {
+        const weekly = state.divTimeframe === 'weekly';
+        const months = { '3M': 3, '6M': 6, '1Y': 12 }[state.divPeriod];
+        const { dates, close, high, low } = divSeries(key, weekly);
+        const rsi = rsiSeries(close);
+        const threshold = state.divergence[key].threshold_pct;
+        const highPivots = zigzagJS(high, threshold).filter(p => p.type === 'high')
+          .map(p => ({ ...p, date: dates[p.idx], price: high[p.idx], rsi: rsi[p.idx] }));
+        const lowPivots = zigzagJS(low, threshold).filter(p => p.type === 'low')
+          .map(p => ({ ...p, date: dates[p.idx], price: low[p.idx], rsi: rsi[p.idx] }));
+        const pivots = [...highPivots, ...lowPivots];
+        const cutoff = new Date(dates[dates.length-1] + 'T00:00:00');
+        cutoff.setMonth(cutoff.getMonth() - months);
+        const startIdx = Math.max(0, dates.findIndex(d => new Date(d + 'T00:00:00') >= cutoff));
+        const view = [...high.slice(startIdx), ...low.slice(startIdx)];
+        const dpr = window.devicePixelRatio || 1;
+        const W = canvas.clientWidth, H = canvas.clientHeight;
+        canvas.width = W * dpr; canvas.height = H * dpr;
+        const ctx = canvas.getContext('2d');
+        ctx.scale(dpr, dpr);
+        const padL = 8, padR = 8, padT = 34, padB = 26;
+        const min = Math.min(...view), max = Math.max(...view);
+        const range = (max - min) || 1;
+        const x = i => padL + (i - startIdx) / Math.max(1, close.length - 1 - startIdx) * (W - padL - padR);
+        const y = v => padT + (1 - (v - min) / range) * (H - padT - padB);
+        ctx.strokeStyle = '#e5e7eb'; ctx.lineWidth = 1;
+        [0.25, 0.5, 0.75].forEach(f => { const yy = padT + f * (H - padT - padB); ctx.beginPath(); ctx.moveTo(padL, yy); ctx.lineTo(W - padR, yy); ctx.stroke(); });
+        const drawLine = (series, color, width) => {
+          ctx.beginPath();
+          series.slice(startIdx).forEach((v, i) => { const xx = x(startIdx + i), yy = y(v); i === 0 ? ctx.moveTo(xx, yy) : ctx.lineTo(xx, yy); });
+          ctx.strokeStyle = color; ctx.lineWidth = width; ctx.stroke();
+        };
+        drawLine(close, '#d1d5db', 1.5);
+        drawLine(high, '#16a34a', 2);
+        drawLine(low, '#dc2626', 2);
+        ctx.fillStyle = '#6b7280'; ctx.font = '12px sans-serif';
+        ctx.fillText(dates[startIdx], padL, H - 8);
+        const lastDate = dates[dates.length-1];
+        ctx.fillText(lastDate, W - padR - ctx.measureText(lastDate).width, H - 8);
+        const lows = pivots.filter(p => p.type === 'low');
+        const highs = pivots.filter(p => p.type === 'high');
+        const labeled = new Map();
+        lows.slice(-2).forEach((p, i, a) => labeled.set(p, i === a.length - 1 ? 'last' : 'prev'));
+        highs.slice(-2).forEach((p, i, a) => labeled.set(p, i === a.length - 1 ? 'last' : 'prev'));
+        pivots.filter(p => p.idx >= startIdx).forEach(p => {
+          const xx = x(p.idx), yy = y(p.price);
+          const isLow = p.type === 'low';
+          const size = labeled.has(p) ? 8 : 5;
+          ctx.beginPath();
+          if (isLow) { ctx.moveTo(xx, yy + size); ctx.lineTo(xx - size, yy - size * 0.7); ctx.lineTo(xx + size, yy - size * 0.7); }
+          else { ctx.moveTo(xx, yy - size); ctx.lineTo(xx - size, yy + size * 0.7); ctx.lineTo(xx + size, yy + size * 0.7); }
+          ctx.closePath();
+          ctx.fillStyle = isLow ? '#dc2626' : '#16a34a'; ctx.fill();
+          ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.stroke();
+          if (labeled.has(p) && p.rsi != null) {
+            const label = `${isLow ? '저점' : '고점'} RSI ${p.rsi.toFixed(1)}`;
+            ctx.font = 'bold 13px sans-serif';
+            const tw = ctx.measureText(label).width;
+            const lx = Math.max(padL, Math.min(xx - tw/2, W - padR - tw));
+            const stagger = labeled.get(p) === 'prev' ? 20 : 0;
+            const ly = isLow ? Math.min(yy + 24 + stagger, H - padB - 2) : Math.max(yy - 14 - stagger, 14);
+            ctx.fillStyle = 'rgba(255,255,255,0.9)';
+            ctx.fillRect(lx - 4, ly - 14, tw + 8, 19);
+            ctx.fillStyle = isLow ? '#dc2626' : '#16a34a';
+            ctx.fillText(label, lx, ly);
+          }
+        });
+        return { lows: lows.slice(-2), highs: highs.slice(-2) };
+      }
+      function divSignals(lows, highs) {
+        const out = [];
+        const [pl, cl] = lows, [ph, ch] = highs;
+        if (pl && cl && Math.abs(cl.rsi - pl.rsi) >= 2) {
+          if (cl.price < pl.price && cl.rsi > pl.rsi) out.push({ kind:'bullish', type:'상승 다이버전스', comment:'가격은 더 낮은 저점을 만들었지만 RSI 저점은 높아졌습니다. 하락 모멘텀이 약해지는 신호입니다.' });
+          if (cl.price > pl.price && cl.rsi < pl.rsi) out.push({ kind:'hidden_bullish', type:'히든 상승 다이버전스', comment:'가격 저점은 높아졌지만 RSI 저점은 낮아졌습니다. 상승 추세가 이어질 수 있는 신호입니다.' });
+        }
+        if (ph && ch && Math.abs(ch.rsi - ph.rsi) >= 2) {
+          if (ch.price > ph.price && ch.rsi < ph.rsi) out.push({ kind:'bearish', type:'하락 다이버전스', comment:'가격은 더 높은 고점을 만들었지만 RSI 고점은 낮아졌습니다. 상승 모멘텀이 약해지는 신호입니다.' });
+          if (ch.price < ph.price && ch.rsi > ph.rsi) out.push({ kind:'hidden_bearish', type:'히든 하락 다이버전스', comment:'가격 고점은 낮아졌지만 RSI 고점은 높아졌습니다. 하락 추세가 이어질 수 있는 신호입니다.' });
+        }
+        return out;
+      }
+      function renderDivergence() {
+        const list = document.getElementById('divergenceList');
+        if (!state.divergence || !state.history) { list.innerHTML = '<p class="div-none">데이터를 불러오는 중입니다.</p>'; return; }
+        state.divPeriod = state.divPeriod || '6M';
+        state.divTimeframe = state.divTimeframe || 'daily';
+        const btn = (group, value, label) => `<button type="button" class="div-btn ${state[group] === value ? 'active' : ''}" data-group="${group}" data-value="${value}">${label}</button>`;
+        list.innerHTML = `
+          <div class="div-controls">
+            <div class="group">${btn('divTimeframe','daily','일봉')}${btn('divTimeframe','weekly','주봉')}</div>
+            <div class="group">${btn('divPeriod','3M','3개월')}${btn('divPeriod','6M','6개월')}${btn('divPeriod','1Y','1년')}</div>
+          </div>` + DIV_KEYS.map(key => `
+          <div class="div-card">
+            <h3>${state.divergence[key].title}</h3>
+            <canvas class="div-chart" data-key="${key}"></canvas>
+            <div class="div-legend">초록 선·▲ 고점(high) · 빨간 선·▼ 저점(low) · 큰 표시가 지난/이번 꼭지점</div>
+            <div class="div-comment" id="divComment-${key}"></div>
+          </div>`).join('');
+        list.querySelectorAll('.div-btn').forEach(b => b.addEventListener('click', () => {
+          state[b.dataset.group] = b.dataset.value;
+          renderDivergence();
+        }));
+        DIV_KEYS.forEach(key => {
+          const canvas = list.querySelector(`canvas[data-key="${key}"]`);
+          const { lows, highs } = drawDivChart(canvas, key);
+          const signals = divSignals(lows, highs);
+          document.getElementById('divComment-' + key).innerHTML = signals.length
+            ? signals.map(s => `<span class="div-signal ${s.kind}">${s.type}</span><div>${s.comment}</div>`).join('')
+            : '<span class="div-none">다이버전스 없음</span><div>가격과 RSI가 같은 방향으로 움직이고 있습니다.</div>';
+        });
+      }
+      function openDetail(item) {
+        const info = DETAIL_INFO[item.name] || ['kospi', ''];
+        document.getElementById('detailTitle').textContent = item.name;
+        document.getElementById('detailDesc').textContent = info[1];
+        document.getElementById('homeGauge').hidden = true;
+        document.getElementById('homeMenu').hidden = true;
+        document.getElementById('detailHead').hidden = false;
+        document.getElementById('detailDivergence').hidden = item.name !== '다이버전스';
+        document.getElementById('detailIndicators').hidden = item.name === '다이버전스';
+        document.getElementById('detailChart').hidden = item.name === '다이버전스';
+        if (item.name === '다이버전스') renderDivergence();
+        if (state.latest) selectIndicator(info[0]);
+        window.scrollTo({ top: 0 });
+        history.pushState({ detail: item.name }, '', '#' + encodeURIComponent(item.name));
+      }
+      function closeDetail() {
+        document.getElementById('homeGauge').hidden = false;
+        document.getElementById('homeMenu').hidden = false;
+        document.getElementById('detailHead').hidden = true;
+        document.getElementById('detailDivergence').hidden = true;
+        document.getElementById('detailIndicators').hidden = true;
+        document.getElementById('detailChart').hidden = true;
+        window.scrollTo({ top: 0 });
+      }
+      document.getElementById('backBtn').addEventListener('click', () => { history.back(); });
+      window.addEventListener('popstate', () => { if (!location.hash) closeDetail(); });
+
+      // 서브트리 메뉴 렌더링
+      function renderSubmenu() {
+        els.submenuGrid.innerHTML = '';
+        SUBMENU_ITEMS.forEach(item => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'submenu-card';
+          btn.innerHTML = `
+            <div class="submenu-info">
+              <span class="submenu-cat">${item.category}</span>
+              <span class="submenu-name">${item.name}</span>
+            </div>
+            <span class="soon-pill">준비 중</span>
+          `;
+          btn.addEventListener('click', () => openDetail(item));
+          els.submenuGrid.appendChild(btn);
+        });
+      }
+
+      // 지표 카드 그리드 렌더링
+      function renderIndicatorCards() {
+        if (!state.latest) return;
+        els.indicatorGrid.innerHTML = '';
+
+        INDICATOR_ORDER.forEach(key => {
+          const data = state.latest[key];
+          if (!data) return;
+
+          const meta = INDICATOR_META[key] || { name: key, unit: '', decimals: 2 };
+          const change = formatChangePct(data.change_pct);
+
+          const low = Number(data.low_52w);
+          const high = Number(data.high_52w);
+          const close = Number(data.close);
+          let posPct = 50;
+          if (Number.isFinite(low) && Number.isFinite(high) && high > low && Number.isFinite(close)) {
+            posPct = Math.max(0, Math.min(100, ((close - low) / (high - low)) * 100));
+          }
+
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = `indicator-card${key === state.selectedKey ? ' active' : ''}`;
+          card.dataset.key = key;
+          card.innerHTML = `
+            <div class="card-top">
+              <span class="card-name">${meta.name}</span>
+              <span class="change-pill ${change.cls} num">${change.text}</span>
+            </div>
+            <div class="card-value-row">
+              <span class="card-value num">${meta.prefix && meta.unit ? meta.unit : ''}${formatNumber(key, close)}</span>
+              ${!meta.prefix && meta.unit ? `<span class="card-unit">${meta.unit}</span>` : ''}
+            </div>
+            <div class="range-wrap" title="52주 저점 대비 현재 위치 ${posPct.toFixed(0)}%">
+              <div class="range-bar">
+                <div class="range-marker" style="left: ${posPct.toFixed(1)}%"></div>
+              </div>
+              <div class="range-labels num">
+                <span>저 ${formatNumber(key, low)}</span>
+                <span>고 ${formatNumber(key, high)}</span>
+              </div>
+            </div>
+          `;
+
+          card.addEventListener('click', () => selectIndicator(key));
+          els.indicatorGrid.appendChild(card);
+        });
+      }
+
+      // 시계열 데이터 정제 (오름차순 정렬, 중복 날짜 제거, 유효 숫자 필터)
+      function parseSeriesData(historyObj) {
+        if (!historyObj || !Array.isArray(historyObj.dates) || !Array.isArray(historyObj.close)) {
+          return [];
+        }
+        const map = new Map();
+        const len = Math.min(historyObj.dates.length, historyObj.close.length);
+        for (let i = 0; i < len; i++) {
+          const d = historyObj.dates[i];
+          const v = Number(historyObj.close[i]);
+          if (typeof d === 'string' && d.length >= 10 && Number.isFinite(v)) {
+            map.set(d.slice(0, 10), v);
+          }
+        }
+        return Array.from(map.entries())
+          .sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+          .map(([time, value]) => ({ time, value }));
+      }
+
+      // 최근 52주(365일) 고점/저점 날짜 및 값 계산
+      function compute52WeekExtremes(seriesData, latestItem) {
+        if (!seriesData.length) {
+          return {
+            highVal: latestItem ? latestItem.high_52w : null,
+            highDate: '-',
+            lowVal: latestItem ? latestItem.low_52w : null,
+            lowDate: '-'
+          };
+        }
+
+        const lastTime = seriesData[seriesData.length - 1].time;
+        const lastDate = new Date(`${lastTime}T00:00:00`);
+        const cutoff = new Date(lastDate);
+        cutoff.setDate(cutoff.getDate() - 365);
+        const cutoffStr = cutoff.toISOString().slice(0, 10);
+
+        let highVal = -Infinity;
+        let highDate = '-';
+        let lowVal = Infinity;
+        let lowDate = '-';
+
+        for (let i = 0; i < seriesData.length; i++) {
+          const pt = seriesData[i];
+          if (pt.time < cutoffStr) continue;
+          if (pt.value >= highVal) {
+            highVal = pt.value;
+            highDate = pt.time;
+          }
+          if (pt.value <= lowVal) {
+            lowVal = pt.value;
+            lowDate = pt.time;
+          }
+        }
+
+        return {
+          highVal: Number.isFinite(highVal) ? highVal : (latestItem?.high_52w ?? null),
+          highDate,
+          lowVal: Number.isFinite(lowVal) ? lowVal : (latestItem?.low_52w ?? null),
+          lowDate
+        };
+      }
+
+      // Lightweight Charts 초기화
+      function initChartIfNeeded() {
+        if (state.chart) return true;
+        if (!window.LightweightCharts) {
+          els.chartContainer.innerHTML = '<div class="chart-empty">차트 라이브러리(lightweight-charts)를 불러오지 못했습니다.</div>';
+          return false;
+        }
+
+        els.chartContainer.innerHTML = '';
+        state.chart = LightweightCharts.createChart(els.chartContainer, {
+          width: els.chartContainer.clientWidth,
+          height: els.chartContainer.clientHeight,
+          layout: {
+            background: { type: 'solid', color: 'transparent' },
+            textColor: '#94a3b8',
+            fontFamily: "'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif"
+          },
+          grid: {
+            vertLines: { color: 'rgba(100, 116, 139, 0.12)' },
+            horzLines: { color: 'rgba(100, 116, 139, 0.12)' }
+          },
+          rightPriceScale: {
+            borderColor: '#e2e8f0'
+          },
+          timeScale: {
+            borderColor: '#e2e8f0',
+            timeVisible: false
+          },
+          crosshair: {
+            vertLine: {
+              color: 'rgba(148, 163, 184, 0.45)',
+              labelBackgroundColor: '#1e293b'
+            },
+            horzLine: {
+              color: 'rgba(148, 163, 184, 0.45)',
+              labelBackgroundColor: '#1e293b'
+            }
+          },
+          localization: {
+            locale: 'ko-KR'
+          }
+        });
+
+        state.series = state.chart.addAreaSeries({
+          lineWidth: 2,
+          lineColor: '#4f7cff',
+          topColor: 'rgba(79, 124, 255, 0.28)',
+          bottomColor: 'rgba(79, 124, 255, 0.0)',
+          crosshairMarkerRadius: 4,
+          crosshairMarkerBackgroundColor: '#f8fafc'
+        });
+
+        // 컨테이너 리사이즈 대응
+        if (window.ResizeObserver) {
+          const ro = new ResizeObserver(entries => {
+            for (const entry of entries) {
+              const { width, height } = entry.contentRect;
+              if (state.chart && width > 0 && height > 0) {
+                state.chart.applyOptions({ width: Math.floor(width), height: Math.floor(height) });
+              }
+            }
+          });
+          ro.observe(els.chartContainer);
+        }
+
+        return true;
+      }
+
+      // 차트 기간 범위 적용
+      function applyChartRange(rangeCode) {
+        state.selectedRange = rangeCode;
+
+        // 버튼 활성 상태 갱신
+        els.rangeButtons.querySelectorAll('.range-btn').forEach(btn => {
+          btn.classList.toggle('active', btn.dataset.range === rangeCode);
+        });
+
+        const data = state.currentSeriesData;
+        if (!state.chart || !data.length) return;
+
+        const lastTime = data[data.length - 1].time;
+        const endDate = new Date(`${lastTime}T00:00:00`);
+        const startDate = new Date(endDate);
+
+        switch (rangeCode) {
+          case '1M': startDate.setMonth(startDate.getMonth() - 1); break;
+          case '3M': startDate.setMonth(startDate.getMonth() - 3); break;
+          case '6M': startDate.setMonth(startDate.getMonth() - 6); break;
+          case '1Y': startDate.setFullYear(startDate.getFullYear() - 1); break;
+          case '5Y': startDate.setFullYear(startDate.getFullYear() - 5); break;
+          default:   startDate.setFullYear(startDate.getFullYear() - 1);
+        }
+
+        const cutoffStr = startDate.toISOString().slice(0, 10);
+        let startIndex = data.findIndex(pt => pt.time >= cutoffStr);
+        if (startIndex === -1 || startIndex >= data.length - 1) {
+          startIndex = 0;
+        }
+
+        state.chart.timeScale().setVisibleLogicalRange({
+          from: startIndex,
+          to: data.length - 0.5
+        });
+      }
+
+      // 지표 선택 및 메인 차트 업데이트
+      function selectIndicator(key) {
+        state.selectedKey = key;
+
+        // 카드 활성 스타일 갱신
+        els.indicatorGrid.querySelectorAll('.indicator-card').forEach(card => {
+          card.classList.toggle('active', card.dataset.key === key);
+        });
+
+        const meta = INDICATOR_META[key] || { name: key, unit: '', decimals: 2 };
+        const latestItem = state.latest ? state.latest[key] : null;
+        const historyItem = state.history ? state.history[key] : null;
+
+        // 차트 상단 요약 정보 업데이트
+        els.chartHeading.textContent = meta.name;
+        els.chartSymbol.textContent = historyItem?.symbol || '';
+
+        if (latestItem) {
+          const change = formatChangePct(latestItem.change_pct);
+          els.chartPrice.textContent = formatValueWithUnit(key, latestItem.close);
+          els.chartChange.textContent = `전일 대비 ${change.text}`;
+          els.chartChange.className = `chart-change-text num ${change.cls}`;
+          els.chartDate.textContent = latestItem.date ? `(${latestItem.date} 종가)` : '';
+        } else {
+          els.chartPrice.textContent = '-';
+          els.chartChange.textContent = '';
+          els.chartDate.textContent = '';
+        }
+
+        // 시계열 데이터 바인딩
+        const seriesData = parseSeriesData(historyItem);
+        state.currentSeriesData = seriesData;
+
+        // 52주 고점·저점 표시
+        const extremes = compute52WeekExtremes(seriesData, latestItem);
+        els.statHighValue.textContent = formatValueWithUnit(key, extremes.highVal);
+        els.statHighDate.textContent = extremes.highDate !== '-' ? `${extremes.highDate}` : '-';
+        els.statLowValue.textContent = formatValueWithUnit(key, extremes.lowVal);
+        els.statLowDate.textContent = extremes.lowDate !== '-' ? `${extremes.lowDate}` : '-';
+
+        if (!seriesData.length) {
+          if (state.series) state.series.setData([]);
+          return;
+        }
+
+        if (!initChartIfNeeded()) return;
+
+        // 등락 방향에 따른 차트 라인 색상 (한국 관례: 상승 빨강 / 하락 파랑)
+        const changePct = latestItem ? Number(latestItem.change_pct) : 0;
+        const isUp = changePct > 0;
+        const isDown = changePct < 0;
+        const lineColor = isUp ? '#f04452' : isDown ? '#3182f6' : '#94a3b8';
+        const topColor = isUp
+          ? 'rgba(240, 68, 82, 0.28)'
+          : isDown
+            ? 'rgba(49, 130, 246, 0.28)'
+            : 'rgba(148, 163, 184, 0.22)';
+
+        const precision = meta.decimals;
+        const minMove = precision === 0 ? 1 : Number((1 / Math.pow(10, precision)).toFixed(precision));
+
+        state.series.applyOptions({
+          lineColor,
+          topColor,
+          bottomColor: 'rgba(11, 15, 23, 0)',
+          priceFormat: {
+            type: 'price',
+            precision,
+            minMove
+          }
+        });
+
+        state.series.setData(seriesData);
+        applyChartRange(state.selectedRange);
+      }
+
+      // 최신 기준일 추출
+      function getLatestReferenceDate(latestData) {
+        if (!latestData) return '-';
+        const dates = Object.values(latestData)
+          .map(item => item && item.date)
+          .filter(Boolean)
+          .sort();
+        return dates.length ? dates[dates.length - 1] : '-';
+      }
+
+      // 오류 상태 UI 제어
+      function showError(message) {
+        els.errorDetail.textContent = message;
+        els.errorBanner.classList.add('visible');
+        els.statusDot.classList.add('error');
+        els.headerDateText.textContent = '데이터 로드 실패';
+        els.footerDate.textContent = '-';
+        els.indicatorGrid.innerHTML = '';
+        if (!state.chart) {
+          els.chartContainer.innerHTML = '<div class="chart-empty">데이터를 불러올 수 없어 차트를 표시하지 못했습니다.</div>';
+        }
+      }
+
+      function hideError() {
+        els.errorBanner.classList.remove('visible');
+        els.statusDot.classList.remove('error');
+      }
+
+      // JSON 데이터 로드
+      async function loadData() {
+        hideError();
+        els.headerDateText.textContent = '데이터 불러오는 중...';
+
+        try {
+          const [latestRes, historyRes, fearGreedRes, divergenceRes] = await Promise.all([
+            fetch('./data/latest.json', { cache: 'no-store' }),
+            fetch('./data/history.json', { cache: 'no-store' }),
+            fetch('./data/fear_greed.json', { cache: 'no-store' }),
+            fetch('./data/divergence.json', { cache: 'no-store' })
+          ]);
+
+          if (!latestRes.ok) {
+            throw new Error(`data/latest.json 요청 실패 (HTTP ${latestRes.status})`);
+          }
+          if (!historyRes.ok) {
+            throw new Error(`data/history.json 요청 실패 (HTTP ${historyRes.status})`);
+          }
+
+          const [latestJson, historyJson] = await Promise.all([
+            latestRes.json(),
+            historyRes.json()
+          ]);
+
+          state.latest = latestJson;
+          state.history = historyJson;
+
+          if (divergenceRes.ok) {
+            state.divergence = await divergenceRes.json();
+          }
+
+          if (fearGreedRes.ok) {
+            const fg = await fearGreedRes.json();
+            renderFearGreedGauges(['kr', 'us', 'crypto'].map(id => ({
+              id,
+              title: fg[id].title,
+              value: Math.round(fg[id].score)
+            })));
+          }
+
+          const refDate = getLatestReferenceDate(latestJson);
+          els.headerDateText.textContent = `기준일 ${refDate}`;
+          els.footerDate.textContent = refDate;
+
+          // 유효한 첫 번째 지표 선택
+          const firstValidKey = INDICATOR_ORDER.find(k => latestJson[k]) || 'kospi';
+          state.selectedKey = latestJson[state.selectedKey] ? state.selectedKey : firstValidKey;
+
+          renderIndicatorCards();
+          selectIndicator(state.selectedKey);
+        } catch (err) {
+          const isFileProtocol = window.location.protocol === 'file:';
+          const hint = isFileProtocol
+            ? ' (파일을 직접 열면 브라우저 보안 정책으로 fetch가 차단됩니다. 로컬 웹 서버로 실행해 주세요.)'
+            : '';
+          showError(`${err.message || '네트워크 오류가 발생했습니다.'}${hint}`);
+        }
+      }
+
+      // 이벤트 바인딩
+      els.rangeButtons.addEventListener('click', (e) => {
+        const btn = e.target.closest('.range-btn');
+        if (!btn) return;
+        applyChartRange(btn.dataset.range);
+      });
+
+      els.retryBtn.addEventListener('click', loadData);
+
+      // 초기 렌더링 및 데이터 페치
+      renderFearGreedGauges(FEAR_GREED_DATA);
+      renderSubmenu();
+      loadData();
+    })();
+  </script>
+</body>
+</html>

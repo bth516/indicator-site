@@ -1,0 +1,206 @@
+{
+  "kospi": {
+    "title": "코스피",
+    "threshold_pct": 3.0,
+    "last_low": {
+      "type": "low",
+      "date": "2026-12-16",
+      "price": 4862.12,
+      "provisional": false,
+      "rsi": 44.5
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-12-08",
+      "price": 5105.98,
+      "provisional": false,
+      "rsi": 50.8
+    },
+    "last_high": {
+      "type": "high",
+      "provisional": true,
+      "date": "2026-12-23",
+      "price": 5312.77,
+      "rsi": 49.9
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-12-04",
+      "price": 5682.55,
+      "provisional": false,
+      "rsi": 48.7
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  },
+  "kosdaq": {
+    "title": "코스닥",
+    "threshold_pct": 3.0,
+    "last_low": {
+      "type": "low",
+      "date": "2026-12-28",
+      "price": 725.46,
+      "provisional": false,
+      "rsi": 52.7
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-12-08",
+      "price": 690.22,
+      "provisional": false,
+      "rsi": 53.4
+    },
+    "last_high": {
+      "type": "high",
+      "provisional": true,
+      "date": "2026-12-30",
+      "price": 779.21,
+      "rsi": 62.0
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-12-04",
+      "price": 759.68,
+      "provisional": false,
+      "rsi": 50.2
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  },
+  "sp500": {
+    "title": "S&P 500",
+    "threshold_pct": 3.0,
+    "last_low": {
+      "type": "low",
+      "date": "2026-12-16",
+      "price": 6885.91,
+      "provisional": false,
+      "rsi": 36.2
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-11-20",
+      "price": 6882.66,
+      "provisional": false,
+      "rsi": 24.7
+    },
+    "last_high": {
+      "type": "high",
+      "provisional": true,
+      "date": "2026-12-24",
+      "price": 7436.59,
+      "rsi": 57.1
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-12-02",
+      "price": 7427.36,
+      "provisional": false,
+      "rsi": 49.2
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  },
+  "nasdaq": {
+    "title": "나스닥",
+    "threshold_pct": 3.0,
+    "last_low": {
+      "type": "low",
+      "provisional": true,
+      "date": "2026-12-31",
+      "price": 24283.2,
+      "rsi": 49.3
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-12-16",
+      "price": 23045.12,
+      "provisional": false,
+      "rsi": 41.7
+    },
+    "last_high": {
+      "type": "high",
+      "provisional": true,
+      "date": "2026-12-24",
+      "price": 25258.41,
+      "rsi": 57.7
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-12-03",
+      "price": 24865.43,
+      "provisional": false,
+      "rsi": 49.5
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  },
+  "btc": {
+    "title": "비트코인",
+    "threshold_pct": 5.0,
+    "last_low": {
+      "type": "low",
+      "date": "2026-12-16",
+      "price": 42477.93,
+      "provisional": false,
+      "rsi": 27.3
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-12-05",
+      "price": 40863.93,
+      "provisional": false,
+      "rsi": 11.5
+    },
+    "last_high": {
+      "type": "high",
+      "provisional": true,
+      "date": "2026-12-31",
+      "price": 51629.13,
+      "rsi": 48.5
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-12-09",
+      "price": 51023.45,
+      "provisional": false,
+      "rsi": 34.7
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  },
+  "gold": {
+    "title": "금",
+    "threshold_pct": 3.0,
+    "last_low": {
+      "type": "low",
+      "provisional": true,
+      "date": "2026-12-31",
+      "price": 3519.4,
+      "rsi": 42.0
+    },
+    "prev_low": {
+      "type": "low",
+      "date": "2026-11-25",
+      "price": 3425.2,
+      "provisional": false,
+      "rsi": 29.2
+    },
+    "last_high": {
+      "type": "high",
+      "date": "2026-12-09",
+      "price": 3881.2,
+      "provisional": false,
+      "rsi": 49.1
+    },
+    "prev_high": {
+      "type": "high",
+      "date": "2026-11-09",
+      "price": 4157.7,
+      "provisional": false,
+      "rsi": 50.3
+    },
+    "signals": [],
+    "summary": "다이버전스 없음 — 가격과 RSI가 같은 방향으로 움직이고 있습니다."
+  }
+}
